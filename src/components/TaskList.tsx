@@ -1,61 +1,70 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import { useTasks } from "../context/TaskContext";
 import { Task } from "../types/task";
 
+const nextStatus: Record<Task["status"], Task["status"]> = {
+  todo: "in-progress",
+  "in-progress": "done",
+  done: "todo",
+};
+
+const TaskItem: React.FC<{
+  task: Task;
+  onDelete: (id: string) => void;
+  onToggleStatus: (id: string, next: Task["status"]) => void;
+}> = React.memo(({ task, onDelete, onToggleStatus }) => {
+  return (
+    <div className="flex gap-1" key={task.id}>
+      <h3 className="font-bold">{task.title}</h3>
+      <p>{task.description}</p>
+      <p>Status: {task.status}</p>
+      <p>Priority: {task.priority}</p>
+
+      <button
+        className="border border-black rounded-md p-1"
+        onClick={() => onToggleStatus(task.id, nextStatus[task.status])}
+      >
+        Change Status
+      </button>
+
+      <button
+        className="border border-black rounded-md p-1"
+        onClick={() => onDelete(task.id)}
+      >
+        Delete
+      </button>
+    </div>
+  );
+});
+
 export const TaskList: React.FC = () => {
-  const { tasks, deleteTask, updateTask } = useTasks();
+  const { filterTasks, deleteTask, updateTask } = useTasks();
   const [filter, setFilter] = useState<{
     status?: Task["status"];
     priority?: Task["priority"];
   }>({});
 
-  const filteredTasks = useMemo(() => {
-    return tasks.filter(
-      (task) =>
-        (!filter.status || task.status === filter.status) &&
-        (!filter.priority || task.priority === filter.priority)
-    );
-  }, [tasks, filter]);
+  const filteredTasks = useMemo(
+    () => filterTasks(filter.status, filter.priority),
+    [filterTasks, filter.status, filter.priority],
+  );
 
-  const renderTaskActions = (task: Task) => {
-    const handleDelete = () => {
-      // Potential UX anti-pattern
-      const confirmDelete = window.confirm(`Delete task "${task.title}"?`);
-      if (confirmDelete) {
-        deleteTask(task.id);
-      }
-    };
+  const handleDelete = useCallback(
+    (id: string) => {
+      if (window.confirm("Delete this task?")) deleteTask(id);
+    },
+    [deleteTask],
+  );
 
-    const handleStatusChange = () => {
-      const statusMap: Record<Task["status"], Task["status"]> = {
-        todo: "in-progress",
-        "in-progress": "done",
-        done: "todo",
-      };
-      updateTask(task.id, { status: statusMap[task.status] });
-    };
-
-    return (
-      <>
-        <button
-          className="border border-black rounded-md p-1"
-          onClick={handleStatusChange}
-        >
-          Change Status
-        </button>
-        <button
-          className="border border-black rounded-md p-1"
-          onClick={handleDelete}
-        >
-          Delete
-        </button>
-      </>
-    );
-  };
+  const handleToggleStatus = useCallback(
+    (id: string, status: Task["status"]) => {
+      updateTask(id, { status });
+    },
+    [updateTask],
+  );
 
   return (
     <div>
-      {/* 操作欄位 */}
       <h1 className="text-xl font-bold my-3">Control Panel</h1>
       <div className="flex">
         <select
@@ -63,7 +72,9 @@ export const TaskList: React.FC = () => {
           onChange={(e) =>
             setFilter((prev) => ({
               ...prev,
-              status: e.target.value as Task["status"],
+              status: (e.target.value || undefined) as
+                | Task["status"]
+                | undefined,
             }))
           }
         >
@@ -78,7 +89,9 @@ export const TaskList: React.FC = () => {
           onChange={(e) =>
             setFilter((prev) => ({
               ...prev,
-              priority: e.target.value as Task["priority"],
+              priority: (e.target.value || undefined) as
+                | Task["priority"]
+                | undefined,
             }))
           }
         >
@@ -88,17 +101,16 @@ export const TaskList: React.FC = () => {
           <option value="high">High</option>
         </select>
       </div>
-      {/* task 列表 */}
+
       <h1 className="text-xl font-bold my-3">Task list</h1>
       <div className="flex flex-col">
         {filteredTasks.map((task) => (
-          <div className="flex gap-1" key={task.id}>
-            <h3 className="font-bold">{task.title}</h3>
-            <p>{task.description}</p>
-            <p>Status: {task.status}</p>
-            <p>Priority: {task.priority}</p>
-            {renderTaskActions(task)}
-          </div>
+          <TaskItem
+            key={task.id}
+            task={task}
+            onDelete={handleDelete}
+            onToggleStatus={handleToggleStatus}
+          />
         ))}
       </div>
     </div>

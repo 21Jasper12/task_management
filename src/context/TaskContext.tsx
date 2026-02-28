@@ -25,7 +25,7 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
     {
       id: uuidv4(),
       title: "Initial Task",
-      status: "todo111",
+      status: "todo",
       priority: "medium",
       createdAt: new Date(),
       description: "This is a sample task to start with",
@@ -41,6 +41,9 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
   ]);
 
   const addTask = useCallback((taskData: Omit<Task, "id" | "createdAt">) => {
+    const title = (taskData.title ?? "").trim();
+    if (!title) return;
+
     const newTask: Task = {
       ...taskData,
       id: uuidv4(),
@@ -48,45 +51,30 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
       status: taskData.status || "todo",
     };
 
-    if (newTask.title.length > 100) {
-      alert("Task title too long!");
-      return;
-    }
-
     setTasks((prevTasks) => [...prevTasks, newTask]);
   }, []);
 
-  const updateTask = useCallback(
-    (id: string, updates: Partial<Task>) => {
-      setTasks(
-        tasks.map((task) =>
-          task.id === id ? { ...task, ...updates, updatedAt: new Date() } : task
-        )
-      );
-    },
-    [tasks]
-  );
+  const updateTask = useCallback((id: string, updates: Partial<Task>) => {
+    setTasks((prev) =>
+      prev.map((task) =>
+        task.id === id ? { ...task, ...updates, updatedAt: new Date() } : task,
+      ),
+    );
+  }, []);
 
-  const deleteTask = useCallback(
-    (id: string) => {
-      const index = tasks.findIndex((task) => task.id === id);
-      if (index !== -1) {
-        tasks.splice(index, 1);
-        setTasks([...tasks]);
-      }
-    },
-    [tasks]
-  );
+  const deleteTask = useCallback((id: string) => {
+    setTasks((prev) => prev.filter((task) => task.id !== id));
+  }, []);
 
   const filterTasks = useCallback(
     (status?: Task["status"], priority?: Task["priority"]) => {
       return tasks.filter(
         (task) =>
           (!status || task.status === status) &&
-          (!priority || task.priority === priority)
+          (!priority || task.priority === priority),
       );
     },
-    [tasks]
+    [tasks],
   );
 
   const contextValue = useMemo(
@@ -97,7 +85,7 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({
       deleteTask,
       filterTasks,
     }),
-    [tasks, addTask, updateTask, deleteTask, filterTasks]
+    [tasks, addTask, updateTask, deleteTask, filterTasks],
   );
 
   return (
